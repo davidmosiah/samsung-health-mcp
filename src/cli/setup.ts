@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { NPM_PACKAGE_NAME, PINNED_NPM_PACKAGE } from "../constants.js";
@@ -62,6 +62,7 @@ export async function runSetupCommand(args: string[]): Promise<number> {
     client_config_path: clientConfig.path,
     hermes_skill_path: clientConfig.hermes_skill_path,
     hermes_config_backup_path: clientConfig.hermes_config_backup_path,
+    claude_config_backup_path: clientConfig.claude_config_backup_path,
     warnings: clientConfig.warnings,
     next_step: options.client === "hermes"
       ? "Run `samsung-health-mcp-server doctor --client hermes`, then use `/reload-mcp` or `hermes mcp test samsung_health`."
@@ -79,6 +80,7 @@ export async function runSetupCommand(args: string[]): Promise<number> {
     if (importResult) console.log(`  ✓  Imported export    ${importResult.imported_path}`);
     if (options.timezone) console.log(`  ✓  Timezone           ${options.timezone}`);
     console.log(`  ✓  MCP client config  ${clientConfig.path}`);
+    if (clientConfig.claude_config_backup_path) console.log(`  ✓  Previous version   ${clientConfig.claude_config_backup_path}`);
     if (clientConfig.hermes_skill_path) console.log(`  ✓  Hermes skill       ${clientConfig.hermes_skill_path}`);
     console.log("");
     console.log(`→ Next: ${output.next_step}`);
@@ -125,18 +127,63 @@ interface ClientConfigResult {
   path: string;
   hermes_skill_path?: string;
   hermes_config_backup_path?: string;
+  claude_config_backup_path?: string;
   warnings?: string[];
 }
 
 function writeClientConfig(client: AgentClientName, homeDir: string): ClientConfigResult {
   if (client === "hermes") return writeHermesClientConfig(homeDir);
-  const path = client === "claude"
-    ? join(homeDir, "Library", "Application Support", "Claude", "claude_desktop_config.json")
-    : join(homeDir, ".samsung-health-mcp", "mcp-configs", `${client}.json`);
+  if (client === "claude") return mergeClaudeConfig(homeDir);
+  const path = join(homeDir, ".samsung-health-mcp", "mcp-configs", `${client}.json`);
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   writeFileSync(path, `${JSON.stringify(mcpConfigSnippet(), null, 2)}\n`, { mode: 0o600 });
   chmodSync(path, 0o600);
   return { path };
+}
+
+/** Adds this server to Claude Desktop and leaves its other servers and settings as they were. */
+function mergeClaudeConfig(homeDir: string): ClientConfigResult {
+  const path = join(homeDir, "Library", "Application Support", "Claude", "claude_desktop_config.json");
+  const { samsung_health: server } = mcpConfigSnippet().mcpServers;
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+
+  const text = existsSync(path) ? readFileSync(path, "utf8").replace(/^\uFEFF/, "").trim() : "";
+  if (!text) {
+    writeFileSync(path, `${JSON.stringify(mcpConfigSnippet(), null, 2)}\n`, { mode: 0o600 });
+    chmodSync(path, 0o600);
+    return { path };
+  }
+
+  const config = parseObject(text);
+  const servers = config && (config.mcpServers === undefined ? {} : config.mcpServers);
+  if (!config || !isObject(servers)) {
+    throw new Error(`Could not read ${path} as JSON, so it was left untouched. Fix the file and run setup again, or add samsung_health to its mcpServers yourself.`);
+  }
+
+  const previous = servers.samsung_health;
+  const entry = isObject(previous) && isObject(previous.env) ? { ...server, env: previous.env } : server;
+  if (JSON.stringify(previous) === JSON.stringify(entry)) return { path };
+
+  const backupPath = `${path}.bak-samsung-health-mcp-${new Date().toISOString().replace(/[-:.]/g, "")}`;
+  copyFileSync(path, backupPath);
+  chmodSync(backupPath, 0o600);
+  const next = { ...config, mcpServers: { ...servers, samsung_health: entry } };
+  writeFileSync(path, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600 });
+  chmodSync(path, 0o600);
+  return { path, claude_config_backup_path: backupPath };
+}
+
+function parseObject(text: string): Record<string, unknown> | undefined {
+  try {
+    const value: unknown = JSON.parse(text);
+    return isObject(value) ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function mcpConfigSnippet() {

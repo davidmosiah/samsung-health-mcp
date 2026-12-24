@@ -1,3 +1,11 @@
+## 0.8.1 — 2026-12-24
+
+### Fixed
+
+- `setup --client claude` replaced the whole Claude Desktop config, so other MCP servers and settings in it were lost. It now adds `samsung_health` next to them and saves the previous file in the same folder. If the config is not valid JSON, setup stops and leaves it untouched.
+
+Versions up to 0.8.0 kept no copy. If your other connectors disappeared after running that command, restore `~/Library/Application Support/Claude/claude_desktop_config.json` from a Time Machine backup or add them again.
+
 ## 0.8.0 — release candidate (not published)
 
 ### Compatibility and migration

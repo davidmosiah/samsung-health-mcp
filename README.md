@@ -31,13 +31,12 @@
 
 ---
 
-## 0.8.0 candidate status
+## Upgrading from 0.7.x
 
-The source tree prepares **0.8.0**, not an already published npm release.
 Read the [migration and compatibility notes](docs/release-0.8.0.md) before upgrading:
 HTTP network binds are restricted to loopback, imports/profiles have quotas, and
 corrected timestamps/cursor invalidation may change totals or replay records.
-Do not request `@0.8.0` from npm until publication is independently confirmed.
+For a pinned install, use `npx -y samsung-health-mcp-unofficial@0.8.1`.
 
 ## HTTP (v2 stateless)
 
@@ -110,7 +109,7 @@ Then add this to your MCP client config:
 }
 ```
 
-For Claude Desktop, run `setup --client claude --export-path /path/to/SamsungHealth` and the snippet is written for you.
+For Claude Desktop, run `setup --client claude --export-path /path/to/SamsungHealth`. It adds this server to your config, keeps your other servers and settings, and saves the previous file next to it.
 
 **Keep it fresh — watch a folder (no Android device needed):**
 
