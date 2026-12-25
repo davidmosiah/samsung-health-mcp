@@ -13,9 +13,17 @@
 - Document portable-plugin storage, external reads, npm execution, model-provider
   data sharing, optional watch/HTTP behavior, and the current catalog release hold.
 
-These source fixes do not change the published npm 0.8.0 runtime. Publish a new
+These source fixes are not in the published npm 0.8.0 or 0.8.1. Publish a new
 version, update the portable npm pin, and repeat cold-install and catalog gates
 before submitting to Hermes.
+
+## 0.8.1 — 2026-12-24
+
+### Fixed
+
+- `setup --client claude` replaced the whole Claude Desktop config, so other MCP servers and settings in it were lost. It now adds `samsung_health` next to them and saves the previous file in the same folder. If the config is not valid JSON, setup stops and leaves it untouched.
+
+Versions up to 0.8.0 kept no copy. If your other connectors disappeared after running that command, restore `~/Library/Application Support/Claude/claude_desktop_config.json` from a Time Machine backup or add them again.
 
 ## 0.8.0 — 2026-11-02
 
